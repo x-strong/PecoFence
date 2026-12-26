@@ -209,12 +209,39 @@ fn find_rc() -> Option<PathBuf> {
         let p = PathBuf::from(p);
         return p.is_file().then_some(p);
     }
-    let kits = env::var("ProgramFiles(x86)")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(r"C:\Program Files (x86)"))
-        .join(r"Windows Kits\10\bin");
+    let mut roots: Vec<PathBuf> = Vec::new();
+    // The SDK can live on another drive than Program Files (x86); the installer records its real
+    // location in KitsRoot10. Read it before the default location so a custom install wins.
+    if let Ok(out) = Command::new("reg")
+        .args([
+            "query",
+            r"HKLM\SOFTWARE\Microsoft\Windows Kits\Installed Roots",
+            "/v",
+            "KitsRoot10",
+        ])
+        .output()
+    {
+        for line in String::from_utf8_lossy(&out.stdout).lines() {
+            if let Some((_, rest)) = line.split_once("REG_SZ") {
+                let p = rest.trim();
+                if !p.is_empty() {
+                    roots.push(PathBuf::from(p));
+                }
+            }
+        }
+    }
+    roots.push(
+        env::var("ProgramFiles(x86)")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| PathBuf::from(r"C:\Program Files (x86)"))
+            .join(r"Windows Kits\10"),
+    );
     let mut best: Option<(Vec<u32>, PathBuf)> = None;
-    if let Ok(entries) = std::fs::read_dir(&kits) {
+    for root in roots {
+        let kits = root.join("bin");
+        let Ok(entries) = std::fs::read_dir(&kits) else {
+            continue;
+        };
         for entry in entries.flatten() {
             let name = entry.file_name();
             let Some(name) = name.to_str() else { continue };
