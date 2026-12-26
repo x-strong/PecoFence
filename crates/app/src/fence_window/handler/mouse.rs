@@ -173,7 +173,7 @@ pub(super) fn on_mouseleave(
         v.note_tab_strip_pointer(false);
         window::kill_timer(hwnd, TIMER_TAB_HOVER);
         v.tab_hover_switch = None;
-        v.tab_hover_blocked = None;
+        v.tab_hover_pin = None;
         let chrome_changed = std::mem::take(&mut v.up_hovered)
             | std::mem::take(&mut v.chevron_hovered)
             | std::mem::take(&mut v.view_hovered)
@@ -1658,7 +1658,7 @@ pub(super) fn on_mousewheel(
         if v.tabs.len() > 1 && over_title && !lbutton && !typing && v.roll_anim.is_none() {
             // The wheel decides the tab: a hover switch already waiting would pull the tab
             // back under the resting pointer right after the notch (GitHub #374).
-            v.suppress_hover_switch_for_pointer(hwnd, v.tab_at(pt.x, pt.y));
+            v.suppress_hover_switch_for_pointer(hwnd, (pt.x, pt.y));
             v.wheel_tab_accum += delta;
             let notches = v.wheel_tab_accum / msg::WHEEL_DELTA;
             v.wheel_tab_accum -= notches * msg::WHEEL_DELTA;

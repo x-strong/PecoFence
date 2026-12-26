@@ -474,14 +474,13 @@ pub(super) fn on_timer_tab_hover(
         && let Some(i) = v.tab_hover_switch.take()
     {
         let target = hover_switch_target(
-            v.tab_hover.filter(|&i| v.tab_fully_shown(i)),
+            v.tab_hover,
             v.active_index(),
             v.tabs.len(),
             behavior.switch_tab_on_hover.get(),
             // No tab is switched away under typing: a note's editor or a plugin's text box
             // that is open counts as the name box does.
             v.title_renaming || v.note_edit.is_some() || v.box_edit.is_some(),
-            v.tab_hover_blocked,
         );
         if !v.retired
             && target == Some(i)
@@ -497,6 +496,12 @@ pub(super) fn on_timer_tab_hover(
             v.tab_hover_quick = true;
             v.tab_strip_left = None;
             tracing::debug!(tab = i, at_once = v.tab_swap_at_once, "tab hover switch");
+            // Pin the pointer where it rests: this switch may scroll the strip to show the tab
+            // whole, putting the next cut-off tab under the same resting pointer. Until the hand
+            // moves off, no new hover switch is armed, so the strip does not switch one after the
+            // other.
+            let at = window::screen_to_client(hwnd, window::cursor_pos());
+            v.tab_hover_pin = Some((at.x, at.y));
             queue.push(Command::SwitchTab {
                 host: *fence_id,
                 tab: v.tabs[i].id,

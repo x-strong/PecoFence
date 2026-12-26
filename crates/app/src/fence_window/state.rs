@@ -794,9 +794,11 @@ pub struct FenceViewState {
     pub(super) wheel_plugin_accum: (Option<(usize, usize)>, i32),
     /// The tab TIMER_TAB_HOVER will switch to while the pointer stays on it.
     pub(super) tab_hover_switch: Option<usize>,
-    /// The tab under a resting pointer when a wheel or key switched tabs: the hover switch
-    /// must not take that same tab back until the pointer moves onto a different tab (#374).
-    pub(super) tab_hover_blocked: Option<usize>,
+    /// Client-pixel point where the pointer was when the last wheel, key or hover switch was
+    /// committed: until the hand moves off it by more than a jitter, no hover switch is armed.
+    /// Keeps a wheel or key switch from being undone (#374) and stops a scrolled strip from
+    /// putting the next cut-off tab under a resting pointer and switching one after the other.
+    pub(super) tab_hover_pin: Option<(i32, i32)>,
     /// A hover switched a tab of this strip: the next tabs wait `TAB_HOVER_NEXT_MS` only.
     pub(super) tab_hover_quick: bool,
     /// When the pointer left the tabs while `tab_hover_quick` (`TAB_HOVER_NEXT_KEEP`).

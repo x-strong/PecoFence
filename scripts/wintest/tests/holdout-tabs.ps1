@@ -465,6 +465,20 @@ foreach ($hide in $true, $false) {
 }
 Pf settings set rollUp.hideCountAndChevron false | Out-Null
 
+Case '5a2 hover switching on a cut-off tab (GitHub #374)'
+ToFirstTab $two[0]
+Pf settings set rollUp.switchTabOnHover true | Out-Null; Start-Sleep -Milliseconds 500
+$d = DumpOf $two[0]; $end = StripEnd $d
+$cut = -1; for ($i = 0; $i -lt @($d.rects).Count; $i++) { if ($d.rects[$i][0] -lt $end - 16 -and $d.rects[$i][0] + $d.rects[$i][1] -gt $end) { $cut = $i; break } }
+$px = Sx $d ([int](($d.rects[$cut][0] + $end) / 2)); $py = TitleY $d
+[G]::MoveTo($px, $py); Start-Sleep -Milliseconds 1400
+$first = ActiveName (DumpOf $two[0])
+Start-Sleep -Milliseconds 1400
+$later = ActiveName (DumpOf $two[0])
+Pf settings set rollUp.switchTabOnHover false | Out-Null; ParkPointer
+Check '5a2 hover switching on the partly shown edge tab switches to it' ($first -eq $two[$cut]) "pointed at $($two[$cut]) (cut=$cut), active $first"
+Check '5a2 a resting pointer does not cascade along the scrolled strip' ($later -eq $first) "first $first, later $later"
+
 # A click on the tab cut off at the right end, filmed: how far the strip moves per frame.
 function SlideOrJump($label) {
   ToFirstTab 'Alpha'

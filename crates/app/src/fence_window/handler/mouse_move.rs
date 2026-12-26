@@ -797,20 +797,26 @@ pub(super) fn on_mousemove(
     // the wait. Once a hover has switched a tab, the next ones follow the pointer after
     // `TAB_HOVER_NEXT_MS`, as Windows' menus and tips do.
     v.note_tab_strip_pointer(tab.is_some());
-    // A wheel or key switch pins the tab under the resting pointer until the pointer moves to
-    // another tab, so a small jitter of the hand does not arm a hover switch back to it (#374).
-    if v.tab_hover_blocked.is_some() && v.tab_hover_blocked != tab {
-        v.tab_hover_blocked = None;
+    // A wheel, key or hover switch pins the pointer where it was until the hand moves off by
+    // more than a jitter. That stops a hover switch from undoing a wheel/key switch (#374) and
+    // stops a strip scrolled by a hover switch on a cut-off tab from putting the next cut-off
+    // tab under the resting pointer and switching one after the other.
+    let pinned = tab_hover_pin_held(v.tab_hover_pin, x, y, window::drag_threshold());
+    if !pinned {
+        v.tab_hover_pin = None;
     }
-    let switch_to = hover_switch_target(
-        tab.filter(|&i| v.tab_fully_shown(i)),
-        v.active_index(),
-        v.tabs.len(),
-        behavior.switch_tab_on_hover.get(),
-        // Nor while a note's editor or a plugin's text box is open (the tab is typed in).
-        v.title_renaming || v.note_edit.is_some() || v.box_edit.is_some(),
-        v.tab_hover_blocked,
-    );
+    let switch_to = if pinned {
+        None
+    } else {
+        hover_switch_target(
+            tab,
+            v.active_index(),
+            v.tabs.len(),
+            behavior.switch_tab_on_hover.get(),
+            // Nor while a note's editor or a plugin's text box is open (the tab is typed in).
+            v.title_renaming || v.note_edit.is_some() || v.box_edit.is_some(),
+        )
+    };
     if switch_to != v.tab_hover_switch {
         v.tab_hover_switch = switch_to;
         if let Some(i) = switch_to {

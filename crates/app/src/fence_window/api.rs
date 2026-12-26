@@ -395,7 +395,7 @@ impl FenceWindow {
             wheel_tab_pending: None,
             wheel_plugin_accum: (None, 0),
             tab_hover_switch: None,
-            tab_hover_blocked: None,
+            tab_hover_pin: None,
             tab_hover_quick: false,
             tab_strip_left: None,
             tab_swap_at_once: false,
@@ -1855,7 +1855,7 @@ impl FenceWindow {
             }
             if !same_set {
                 // Per-id state of tabs that left goes with them, their hover fades too.
-                v.tab_hover_blocked = None;
+                v.tab_hover_pin = None;
                 let ids: Vec<FenceId> = v.tabs.iter().map(|t| t.id).collect();
                 v.tab_slide.retain(|(id, _)| ids.contains(id));
                 if v.tab_settle.is_some_and(|(id, _)| !ids.contains(&id)) {

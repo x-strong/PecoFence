@@ -2311,42 +2311,33 @@ fn wheel_over_tabs_steps_and_stops_at_the_ends() {
 }
 
 /// Hover switching aims at another tab only: not the active one, not with the setting off,
-/// a single tab, a title rename open, or no tab under the pointer.
+/// a single tab, a title rename open, or no tab under the pointer. A cut-off tab at an edge of a
+/// scrolled strip is still a target: pointing at the part that shows switches to it.
 #[test]
 fn hover_switches_only_to_another_tab() {
-    assert_eq!(
-        hover_switch_target(Some(2), 0, 3, true, false, None),
-        Some(2)
-    );
-    assert_eq!(hover_switch_target(Some(0), 0, 3, true, false, None), None);
-    assert_eq!(hover_switch_target(Some(2), 0, 3, false, false, None), None);
-    assert_eq!(hover_switch_target(Some(2), 0, 3, true, true, None), None);
-    assert_eq!(hover_switch_target(Some(0), 1, 1, true, false, None), None);
-    assert_eq!(hover_switch_target(Some(5), 0, 3, true, false, None), None);
-    assert_eq!(hover_switch_target(None, 0, 3, true, false, None), None);
+    assert_eq!(hover_switch_target(Some(2), 0, 3, true, false), Some(2));
+    assert_eq!(hover_switch_target(Some(0), 0, 3, true, false), None);
+    assert_eq!(hover_switch_target(Some(2), 0, 3, false, false), None);
+    assert_eq!(hover_switch_target(Some(2), 0, 3, true, true), None);
+    assert_eq!(hover_switch_target(Some(0), 1, 1, true, false), None);
+    assert_eq!(hover_switch_target(Some(5), 0, 3, true, false), None);
+    assert_eq!(hover_switch_target(None, 0, 3, true, false), None);
 }
 
-/// A wheel notch (or Ctrl+Tab) over a tab strip with 「鼠标悬停时切换标签页」 on must not be
-/// undone by a hover switch back to the tab the pointer is resting on (GitHub #374). Moving onto
-/// another tab clears the block and hover switching works again.
+/// A wheel, key or hover switch pins the pointer where it was until the hand moves off by more
+/// than a jitter (GitHub #374). Within the pin the hover switch stays off — so a wheel/notch
+/// switch is not undone and a strip scrolled by a hover switch on a cut-off tab does not put the
+/// next cut-off tab under the resting pointer and switch one after the other. A genuine move off
+/// the pin resumes hover switching.
 #[test]
-fn a_wheel_switch_is_not_undone_by_a_hover_switch() {
-    // The pointer rests on tab 1; a wheel notch moved the active tab to 2.
-    assert_eq!(
-        hover_switch_target(Some(1), 2, 4, true, false, Some(1)),
-        None
-    );
-    // Another notch on the same resting pointer still suppresses the hover switch.
-    assert_eq!(
-        hover_switch_target(Some(1), 3, 4, true, false, Some(1)),
-        None
-    );
-    // Moving onto tab 3 (now active) or tab 0 lifts the block.
-    assert_eq!(hover_switch_target(Some(3), 3, 4, true, false, None), None);
-    assert_eq!(
-        hover_switch_target(Some(0), 3, 4, true, false, None),
-        Some(0)
-    );
+fn a_resting_pointer_stays_pinned_after_a_switch() {
+    let pin = Some((100, 30));
+    let tol = (4, 4);
+    assert!(tab_hover_pin_held(pin, 100, 30, tol));
+    assert!(tab_hover_pin_held(pin, 102, 29, tol));
+    assert!(!tab_hover_pin_held(pin, 105, 30, tol));
+    assert!(!tab_hover_pin_held(pin, 100, 40, tol));
+    assert!(!tab_hover_pin_held(None, 100, 30, tol));
 }
 
 #[test]

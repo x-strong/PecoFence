@@ -84,17 +84,25 @@ pub(super) fn wheel_tab_target(cur: usize, n: usize, notches: i32) -> usize {
 
 /// The tab a pointer resting on strip index `hovered` switches to with
 /// `rollUp.switchTabOnHover` (`enabled`): any tab but the active one of a strip with two or
-/// more, unless the title is being renamed or `hovered` is the tab a wheel or key just left
-/// under the resting pointer (`blocked`, GitHub #374).
+/// more, unless the title is being renamed. A cut-off tab at an edge of a scrolled strip counts
+/// too: pointing at the part that shows switches to it.
 pub(super) fn hover_switch_target(
     hovered: Option<usize>,
     active: usize,
     n: usize,
     enabled: bool,
     renaming: bool,
-    blocked: Option<usize>,
 ) -> Option<usize> {
-    hovered.filter(|&i| enabled && !renaming && n > 1 && i < n && i != active && Some(i) != blocked)
+    hovered.filter(|&i| enabled && !renaming && n > 1 && i < n && i != active)
+}
+
+/// Whether the pointer at client `(x, y)` is still at the point where the last tab switch was
+/// committed (`pin`), within the system drag threshold of hand jitter. While it is, no hover
+/// switch is armed: a wheel or key switch is not undone (#374), and a strip scrolled by a hover
+/// switch on a cut-off tab does not put the next cut-off tab under a resting pointer and switch
+/// one after the other.
+pub(super) fn tab_hover_pin_held(pin: Option<(i32, i32)>, x: i32, y: i32, tol: (i32, i32)) -> bool {
+    pin.is_some_and(|(px, py)| (x - px).abs() <= tol.0 && (y - py).abs() <= tol.1)
 }
 
 /// The wait before the hover switch: the hover delay of 「悬停等待时间」 (`full`), or the short wait
@@ -326,18 +334,16 @@ impl FenceViewState {
         }
     }
 
-    /// A wheel or key switched tabs: cancel the hover switch that was waiting and keep the tab
-    /// under the resting pointer from arming one again until the pointer moves onto a different
-    /// tab (GitHub #374). Without this, the hover switch pulls the active tab back to the one
-    /// under the pointer after every notch, and the two fight each other.
-    pub(super) fn suppress_hover_switch_for_pointer(&mut self, hwnd: HWND, under: Option<usize>) {
+    /// A wheel, key or hover switch committed tabs: cancel the hover switch that was waiting and
+    /// pin the pointer where it was. Until the hand moves off that point, no new hover switch is
+    /// armed — a wheel or key switch is not undone (#374), and a strip scrolled by a hover switch
+    /// on a cut-off tab cannot put the next cut-off tab under the resting pointer and start a
+    /// chain of switches.
+    pub(super) fn suppress_hover_switch_for_pointer(&mut self, hwnd: HWND, at: (i32, i32)) {
         window::kill_timer(hwnd, TIMER_TAB_HOVER);
         self.tab_hover_switch = None;
-        self.tab_hover_blocked = under;
-        tracing::debug!(
-            ?under,
-            "tab switch by wheel or key: hover switch suppressed on this tab"
-        );
+        self.tab_hover_pin = Some(at);
+        tracing::debug!(?at, "tab switch: hover switch pinned at pointer");
     }
 
     /// Tab switch, Fluent Direct Exit / Entrance for a content swap: the old content stays on
@@ -1383,19 +1389,6 @@ impl FenceViewState {
             self.hide_tip();
             self.sync_tab_slides(&prev, now);
         }
-    }
-
-    /// The tab at strip index `i` shows whole. The cut-off tabs of a scrolled strip take a
-    /// click or the wheel, never a hover switch: switching scrolls the strip and would put the
-    /// next cut-off tab under the resting pointer, one after the other.
-    pub(super) fn tab_fully_shown(&self, i: usize) -> bool {
-        let rects = self.tab_rects();
-        let Some(clip) = self.tab_strip_clip() else {
-            return true;
-        };
-        rects
-            .get(i)
-            .is_some_and(|&(x, w)| x >= clip.left - 0.5 && x + w <= clip.right + 0.5)
     }
 
     /// Tab header under a client-pixel point.
