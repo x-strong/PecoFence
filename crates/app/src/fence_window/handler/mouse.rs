@@ -171,6 +171,9 @@ pub(super) fn on_mouseleave(
             v.hide_tip();
         }
         v.note_tab_strip_pointer(false);
+        window::kill_timer(hwnd, TIMER_TAB_HOVER);
+        v.tab_hover_switch = None;
+        v.tab_hover_blocked = None;
         let chrome_changed = std::mem::take(&mut v.up_hovered)
             | std::mem::take(&mut v.chevron_hovered)
             | std::mem::take(&mut v.view_hovered)
@@ -1653,14 +1656,21 @@ pub(super) fn on_mousewheel(
         // plugin's text box).
         let typing = v.title_renaming || v.note_edit.is_some() || v.box_edit.is_some();
         if v.tabs.len() > 1 && over_title && !lbutton && !typing && v.roll_anim.is_none() {
+            // The wheel decides the tab: a hover switch already waiting would pull the tab
+            // back under the resting pointer right after the notch (GitHub #374).
+            v.suppress_hover_switch_for_pointer(hwnd, v.tab_at(pt.x, pt.y));
             v.wheel_tab_accum += delta;
             let notches = v.wheel_tab_accum / msg::WHEEL_DELTA;
             v.wheel_tab_accum -= notches * msg::WHEEL_DELTA;
-            let cur = v.active_index();
+            let cur = v
+                .wheel_tab_pending
+                .and_then(|id| v.tabs.iter().position(|tab| tab.id == id))
+                .unwrap_or_else(|| v.active_index());
             let next = wheel_tab_target(cur, v.tabs.len(), notches);
             if next != cur {
                 // An open item rename closes, as it does when the content scrolls.
                 v.dismiss_rename_for_scroll();
+                v.wheel_tab_pending = Some(v.tabs[next].id);
                 queue.push(Command::SwitchTab {
                     host: *fence_id,
                     tab: v.tabs[next].id,

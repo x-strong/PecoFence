@@ -392,8 +392,10 @@ impl FenceWindow {
             cut: HashSet::new(),
             wheel_zoom_accum: 0,
             wheel_tab_accum: 0,
+            wheel_tab_pending: None,
             wheel_plugin_accum: (None, 0),
             tab_hover_switch: None,
+            tab_hover_blocked: None,
             tab_hover_quick: false,
             tab_strip_left: None,
             tab_swap_at_once: false,
@@ -1805,6 +1807,9 @@ impl FenceWindow {
             let strip_scroll = v.tab_scroll.get();
             v.tabs = tabs;
             v.active = active;
+            // The authoritative active tab now reflects any wheel or other switch. From this
+            // point the next wheel notch starts from `active`, not a previously queued target.
+            v.wheel_tab_pending = None;
             // A left tab column comes with the second tab and goes with the last but one.
             let rail_changed = v.sync_rail();
             // Only a column that needs more room than before (a new tab, a longer caption)
@@ -1850,6 +1855,7 @@ impl FenceWindow {
             }
             if !same_set {
                 // Per-id state of tabs that left goes with them, their hover fades too.
+                v.tab_hover_blocked = None;
                 let ids: Vec<FenceId> = v.tabs.iter().map(|t| t.id).collect();
                 v.tab_slide.retain(|(id, _)| ids.contains(id));
                 if v.tab_settle.is_some_and(|(id, _)| !ids.contains(&id)) {

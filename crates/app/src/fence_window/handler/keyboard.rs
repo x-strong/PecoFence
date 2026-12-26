@@ -278,6 +278,7 @@ pub(super) fn on_keydown(
         VK_N if ctrl && shift => queue.push(Command::NewFolder { fence: v.active }),
         VK_TAB if ctrl && v.tabs.len() > 1 => {
             // Ctrl+Tab / Ctrl+Shift+Tab cycle the tabs (Explorer).
+            v.suppress_hover_switch_for_pointer(hwnd, v.tab_hover);
             let tab = v.next_tab(shift);
             queue.push(Command::SwitchTab {
                 host: fence_id,

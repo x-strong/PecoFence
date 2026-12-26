@@ -84,15 +84,17 @@ pub(super) fn wheel_tab_target(cur: usize, n: usize, notches: i32) -> usize {
 
 /// The tab a pointer resting on strip index `hovered` switches to with
 /// `rollUp.switchTabOnHover` (`enabled`): any tab but the active one of a strip with two or
-/// more, unless the title is being renamed.
+/// more, unless the title is being renamed or `hovered` is the tab a wheel or key just left
+/// under the resting pointer (`blocked`, GitHub #374).
 pub(super) fn hover_switch_target(
     hovered: Option<usize>,
     active: usize,
     n: usize,
     enabled: bool,
     renaming: bool,
+    blocked: Option<usize>,
 ) -> Option<usize> {
-    hovered.filter(|&i| enabled && !renaming && n > 1 && i < n && i != active)
+    hovered.filter(|&i| enabled && !renaming && n > 1 && i < n && i != active && Some(i) != blocked)
 }
 
 /// The wait before the hover switch: the hover delay of 「悬停等待时间」 (`full`), or the short wait
@@ -322,6 +324,20 @@ impl FenceViewState {
             (false, None) => self.tab_strip_left = Some(Instant::now()),
             _ => {}
         }
+    }
+
+    /// A wheel or key switched tabs: cancel the hover switch that was waiting and keep the tab
+    /// under the resting pointer from arming one again until the pointer moves onto a different
+    /// tab (GitHub #374). Without this, the hover switch pulls the active tab back to the one
+    /// under the pointer after every notch, and the two fight each other.
+    pub(super) fn suppress_hover_switch_for_pointer(&mut self, hwnd: HWND, under: Option<usize>) {
+        window::kill_timer(hwnd, TIMER_TAB_HOVER);
+        self.tab_hover_switch = None;
+        self.tab_hover_blocked = under;
+        tracing::debug!(
+            ?under,
+            "tab switch by wheel or key: hover switch suppressed on this tab"
+        );
     }
 
     /// Tab switch, Fluent Direct Exit / Entrance for a content swap: the old content stays on

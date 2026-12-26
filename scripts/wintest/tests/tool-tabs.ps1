@@ -189,6 +189,17 @@ if ($Run -eq 'M') {
   Away
   Check 'M6 (new) the wheel over the strip goes on tab by tab and each shows its kind' ((@($seen | Sort-Object -Unique).Count -eq 4) -and $wrong.Count -eq 0) "seen $($seen -join ' > ') | wrong: $($wrong -join ' ; ')"
 
+  Case 'M6b wheel and hover switch (GitHub #374)'
+  Pf settings set rollUp.switchTabOnHover true | Out-Null
+  ClickTab 'Files' 'Files'
+  $d = DumpOf 'Files'; $x = TabX $d 'Files'; $y = TitleY $d
+  [G]::MoveTo($x, $y); Start-Sleep -Milliseconds 600
+  Wheel $x $y -1; Start-Sleep -Milliseconds 1100
+  $n = Shown (DumpOf 'Files')
+  Check 'M6b (new) the wheel is not undone by a hover switch back to the resting tab' ($n -ne 'Files' -and (Right 'Files' $n)) "shown $n : $(State 'Files')"
+  Away
+  Pf settings set rollUp.switchTabOnHover false | Out-Null
+
   Case 'M7 the light plugin while its tab is hidden'
   ClickTab 'Files' 'Probe'; Start-Sleep -Seconds 3
   $p1 = Probe; Start-Sleep -Seconds 3; $p2 = Probe

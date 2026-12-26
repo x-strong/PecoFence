@@ -786,10 +786,17 @@ pub struct FenceViewState {
     pub(super) wheel_zoom_accum: i32,
     /// Wheel-over-tabs accumulator: one tab per whole notch (touchpads deliver fractions).
     pub(super) wheel_tab_accum: i32,
+    /// The tab switch queued by a wheel notch, before `set_tabs` confirms the app state.
+    /// Keeping it separate prevents a burst of wheel messages from comparing every notch with
+    /// the still-outgoing tab and jittering between tabs (#374).
+    pub(super) wheel_tab_pending: Option<FenceId>,
     /// The wheel over a plugin's `wheel: true` row or cell (that one), short of a whole notch.
     pub(super) wheel_plugin_accum: (Option<(usize, usize)>, i32),
     /// The tab TIMER_TAB_HOVER will switch to while the pointer stays on it.
     pub(super) tab_hover_switch: Option<usize>,
+    /// The tab under a resting pointer when a wheel or key switched tabs: the hover switch
+    /// must not take that same tab back until the pointer moves onto a different tab (#374).
+    pub(super) tab_hover_blocked: Option<usize>,
     /// A hover switched a tab of this strip: the next tabs wait `TAB_HOVER_NEXT_MS` only.
     pub(super) tab_hover_quick: bool,
     /// When the pointer left the tabs while `tab_hover_quick` (`TAB_HOVER_NEXT_KEEP`).

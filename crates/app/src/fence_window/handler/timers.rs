@@ -481,6 +481,7 @@ pub(super) fn on_timer_tab_hover(
             // No tab is switched away under typing: a note's editor or a plugin's text box
             // that is open counts as the name box does.
             v.title_renaming || v.note_edit.is_some() || v.box_edit.is_some(),
+            v.tab_hover_blocked,
         );
         if !v.retired
             && target == Some(i)

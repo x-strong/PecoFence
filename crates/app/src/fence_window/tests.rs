@@ -2314,13 +2314,39 @@ fn wheel_over_tabs_steps_and_stops_at_the_ends() {
 /// a single tab, a title rename open, or no tab under the pointer.
 #[test]
 fn hover_switches_only_to_another_tab() {
-    assert_eq!(hover_switch_target(Some(2), 0, 3, true, false), Some(2));
-    assert_eq!(hover_switch_target(Some(0), 0, 3, true, false), None);
-    assert_eq!(hover_switch_target(Some(2), 0, 3, false, false), None);
-    assert_eq!(hover_switch_target(Some(2), 0, 3, true, true), None);
-    assert_eq!(hover_switch_target(Some(0), 1, 1, true, false), None);
-    assert_eq!(hover_switch_target(Some(5), 0, 3, true, false), None);
-    assert_eq!(hover_switch_target(None, 0, 3, true, false), None);
+    assert_eq!(
+        hover_switch_target(Some(2), 0, 3, true, false, None),
+        Some(2)
+    );
+    assert_eq!(hover_switch_target(Some(0), 0, 3, true, false, None), None);
+    assert_eq!(hover_switch_target(Some(2), 0, 3, false, false, None), None);
+    assert_eq!(hover_switch_target(Some(2), 0, 3, true, true, None), None);
+    assert_eq!(hover_switch_target(Some(0), 1, 1, true, false, None), None);
+    assert_eq!(hover_switch_target(Some(5), 0, 3, true, false, None), None);
+    assert_eq!(hover_switch_target(None, 0, 3, true, false, None), None);
+}
+
+/// A wheel notch (or Ctrl+Tab) over a tab strip with 「鼠标悬停时切换标签页」 on must not be
+/// undone by a hover switch back to the tab the pointer is resting on (GitHub #374). Moving onto
+/// another tab clears the block and hover switching works again.
+#[test]
+fn a_wheel_switch_is_not_undone_by_a_hover_switch() {
+    // The pointer rests on tab 1; a wheel notch moved the active tab to 2.
+    assert_eq!(
+        hover_switch_target(Some(1), 2, 4, true, false, Some(1)),
+        None
+    );
+    // Another notch on the same resting pointer still suppresses the hover switch.
+    assert_eq!(
+        hover_switch_target(Some(1), 3, 4, true, false, Some(1)),
+        None
+    );
+    // Moving onto tab 3 (now active) or tab 0 lifts the block.
+    assert_eq!(hover_switch_target(Some(3), 3, 4, true, false, None), None);
+    assert_eq!(
+        hover_switch_target(Some(0), 3, 4, true, false, None),
+        Some(0)
+    );
 }
 
 #[test]
